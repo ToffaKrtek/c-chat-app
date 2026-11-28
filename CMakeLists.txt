@@ -54,6 +54,8 @@ FetchContent_Declare(
     GIT_REPOSITORY https://github.com/nicbarker/clay.git
     GIT_TAG        main
 )
+set(CLAY_INCLUDE_ALL_EXAMPLES OFF CACHE BOOL "Don't build Clay examples" FORCE)
+set(CLAY_INCLUDE_DEMOS OFF CACHE BOOL "Don't build Clay demos" FORCE)
 FetchContent_MakeAvailable(clay)
 
 # Системные библиотеки: OpenGL и GLFW
@@ -114,6 +116,17 @@ add_module_test(chat
     src/chat/chat_api.c
     src/chat/message_api.c
     src/chat/storage_memory.c
+)
+
+add_module_test(sqlite_storage
+    src/chat/tests/test_sqlite_storage.c
+    src/chat/chat_api.c
+    src/chat/message_api.c
+    src/chat/storage_sqlite.c
+)
+target_link_libraries(test_sqlite_storage
+    ${CRITERION_LIBRARIES}
+    sqlite3
 )
 
 # add_module_test(gui
