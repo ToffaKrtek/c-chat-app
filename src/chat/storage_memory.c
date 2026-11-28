@@ -12,6 +12,11 @@ typedef struct {
 } memory_backend_t;
 
 // HELPERS
+static void copy_string_safe(char* dst, size_t dst_size, const char* src) {
+  if (!dst || !src) return;
+  snprintf(dst, dst_size, "%s", src);
+}
+
 int32_t find_chat_idx(chat_storage_t* self, uint32_t chat_id) {
   memory_backend_t* backend = (memory_backend_t*)self->backend_data;
   for (uint32_t i = 0; i < backend->chat_count; i++) {
@@ -159,13 +164,26 @@ static chat_t* memory_get_chat(chat_storage_t* self, uint32_t id) {
 }
 
 static bool memory_get_chats(chat_storage_t* self, chat_t* out,
-                             uint32_t* count) {
+                              uint32_t* count) {
   if (out == NULL || count == NULL) return false;
+  memset(out, 0, *count * sizeof(chat_t));
   memory_backend_t* backend = (memory_backend_t*)self->backend_data;
   uint32_t available = backend->chat_count;
   uint32_t to_copy = available > *count ? *count : available;
   for (uint32_t i = 0; i < to_copy; i++) {
-    out[i] = *(backend->chats[i]);
+    chat_t* src = backend->chats[i];
+    if (!src) continue;
+    out[i].id = src->id;
+    out[i].message_count = src->message_count;
+    copy_string_safe(out[i].name, sizeof(out[i].name), src->name);
+    for (uint32_t j = 0; j < src->message_count && j < CHAT_MAX_MESSAGES; j++) {
+      if (src->messages[j]) {
+        out[i].messages[j] = malloc(sizeof(chat_message_t));
+        if (out[i].messages[j]) {
+          *out[i].messages[j] = *src->messages[j];
+        }
+      }
+    }
   }
   *count = to_copy;
   return true;

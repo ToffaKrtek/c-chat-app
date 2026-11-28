@@ -295,8 +295,9 @@ static chat_t* sqlite_get_chat(chat_storage_t* self, uint32_t id) {
 }
 
 static bool sqlite_get_chats(chat_storage_t* self, chat_t* out,
-                             uint32_t* count) {
+                              uint32_t* count) {
   if (!out || !count) return false;
+  memset(out, 0, *count * sizeof(chat_t));
   sqlite_backend_t* backend = (sqlite_backend_t*)self->backend_data;
   const char* sql = "SELECT * FROM chats LIMIT ?;";
   sqlite3_stmt* stmt;
@@ -320,6 +321,38 @@ static bool sqlite_get_chats(chat_storage_t* self, chat_t* out,
         out[idx].message_count = sqlite3_column_int(count_stmt, 0);
       }
       sqlite3_finalize(count_stmt);
+    }
+
+    // Load messages into array
+    const char* load_msgs_sql =
+        "SELECT * FROM messages WHERE chat_id = ? ORDER BY id LIMIT ?;";
+    sqlite3_stmt* msg_stmt;
+    if (sqlite3_prepare_v2(backend->db, load_msgs_sql, -1, &msg_stmt,
+                           NULL) == SQLITE_OK) {
+      sqlite3_bind_int(msg_stmt, 1, out[idx].id);
+      sqlite3_bind_int(msg_stmt, 2, out[idx].message_count);
+      uint32_t loaded = 0;
+      while (loaded < out[idx].message_count &&
+             loaded < CHAT_MAX_MESSAGES &&
+             sqlite3_step(msg_stmt) == SQLITE_ROW) {
+        out[idx].messages[loaded] = malloc(sizeof(chat_message_t));
+        if (out[idx].messages[loaded]) {
+          out[idx].messages[loaded]->id = sqlite3_column_int(msg_stmt, 0);
+          out[idx].messages[loaded]->chat_id = sqlite3_column_int(msg_stmt, 1);
+          out[idx].messages[loaded]->is_sender =
+              sqlite3_column_int(msg_stmt, 2) == 1 ? true : false;
+          out[idx].messages[loaded]->is_read =
+              sqlite3_column_int(msg_stmt, 3) == 1 ? true : false;
+          const unsigned char* txt =
+              sqlite3_column_text(msg_stmt, 4);
+          copy_string_safe(out[idx].messages[loaded]->text,
+                           sizeof(out[idx].messages[loaded]->text),
+                           (const char*)txt);
+          loaded++;
+        }
+      }
+      out[idx].message_count = loaded;
+      sqlite3_finalize(msg_stmt);
     }
 
     idx++;

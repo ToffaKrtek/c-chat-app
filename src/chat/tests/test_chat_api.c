@@ -94,3 +94,44 @@ Test(chat_api, chat_get_all, .init = setup, .fini = teardown) {
 Test(chat_api, chat_get_all_error, .init = setup, .fini = teardown) {
   chat_t *chat = chat_create(storage, "test");
 }
+
+Test(chat_api, chat_get_all_with_messages, .init = setup, .fini = teardown) {
+  chat_t *chat = chat_create(storage, "test_chat");
+  chat_create_message(storage, true, chat->id, "hello");
+  chat_create_message(storage, false, chat->id, "world");
+
+  chat_t chats[CHAT_MAX_CHATS];
+  uint32_t count = CHAT_MAX_CHATS;
+  int res = chat_get_all(storage, chats, &count);
+  cr_assert(res == EXIT_SUCCESS);
+  cr_assert(count == 1);
+
+  // Verify messages are deep-copied
+  cr_assert(chats[0].message_count == 2);
+  cr_assert(chats[0].messages[0] != NULL);
+  cr_assert(chats[0].messages[1] != NULL);
+  cr_assert(strcmp(chats[0].messages[0]->text, "hello") == 0);
+  cr_assert(strcmp(chats[0].messages[1]->text, "world") == 0);
+  cr_assert(chats[0].messages[0]->is_sender == true);
+  cr_assert(chats[0].messages[1]->is_sender == false);
+}
+
+Test(chat_api, chat_get_all_deep_copy_independent, .init = setup, .fini = teardown) {
+  chat_t *chat = chat_create(storage, "test_chat");
+  chat_create_message(storage, true, chat->id, "original");
+
+  chat_t chats[CHAT_MAX_CHATS];
+  uint32_t count = CHAT_MAX_CHATS;
+  chat_get_all(storage, chats, &count);
+
+  // Modify the copy — should not affect original
+  if (chats[0].message_count > 0 && chats[0].messages[0]) {
+    snprintf(chats[0].messages[0]->text, sizeof(chats[0].messages[0]->text), "modified");
+  }
+
+  // Get original again and verify it's unchanged
+  chat_t retrieved[CHAT_MAX_CHATS];
+  uint32_t count2 = CHAT_MAX_CHATS;
+  chat_get_all(storage, retrieved, &count2);
+  cr_assert(strcmp(retrieved[0].messages[0]->text, "original") == 0);
+}
