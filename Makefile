@@ -14,7 +14,7 @@ all: build
 # ------------------- Сборка проекта -----------------------
 build:
 	@mkdir -p $(BUILD_DIR)
-	cd $(BUILD_DIR) && cmake $(SRC_DIR)
+	cd $(BUILD_DIR) && cmake $(abspath $(SRC_DIR))
 	$(MAKE) -C $(BUILD_DIR)
 
 # ------------------- Запуск приложения --------------------

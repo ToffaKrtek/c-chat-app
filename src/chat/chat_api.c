@@ -52,3 +52,9 @@ int chat_get_all(chat_storage_t* storage, chat_t* out, uint32_t* count) {
   bool res = storage->vtable->get_chats(storage, out, count);
   return res ? EXIT_SUCCESS : EXIT_FAILURE;
 }
+
+int chat_update(chat_storage_t* storage, const chat_t* chat) {
+  if (!chat) return EXIT_FAILURE;
+  bool res = storage->vtable->update_chat(storage, *chat);
+  return res ? EXIT_SUCCESS : EXIT_FAILURE;
+}

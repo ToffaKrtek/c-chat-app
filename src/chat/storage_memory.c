@@ -37,7 +37,23 @@ int32_t find_msg_idx(chat_storage_t* self, int32_t chat_idx, uint32_t msg_idx) {
 //
 // CORE
 static bool memory_open(chat_storage_t* self, const char* url) { return true; }
-static void memory_close(chat_storage_t* self) { free(self->backend_data); }
+static void memory_free_chat(chat_t* chat) {
+  if (!chat) return;
+  for (uint32_t i = 0; i < chat->message_count; i++) {
+    free(chat->messages[i]);
+  }
+  free(chat);
+}
+
+static void memory_close(chat_storage_t* self) {
+  memory_backend_t* backend = (memory_backend_t*)self->backend_data;
+  if (!backend) return;
+  for (uint32_t i = 0; i < backend->chat_count; i++) {
+    memory_free_chat(backend->chats[i]);
+    backend->chats[i] = NULL;
+  }
+  free(backend);
+}
 // CORE
 //
 //  MESSAGE
@@ -105,11 +121,29 @@ static uint32_t memory_chat_count(chat_storage_t* self) {
   return backend->chat_count;
 }
 
+static bool memory_update_chat(chat_storage_t* self, chat_t chat) {
+  memory_backend_t* backend = (memory_backend_t*)self->backend_data;
+  for (uint32_t i = 0; i < backend->chat_count; i++) {
+    if (backend->chats[i] == NULL) continue;
+    if (backend->chats[i]->id == chat.id) {
+      snprintf(backend->chats[i]->name, CHAT_MAX_NAME_LENGTH, "%s",
+               chat.name);
+      return true;
+    }
+  }
+  return false;
+}
+
 static bool memory_delete_chat(chat_storage_t* self, uint32_t id) {
   memory_backend_t* backend = (memory_backend_t*)self->backend_data;
   for (uint32_t i = 0; i < backend->chat_count; i++) {
     if (backend->chats[i] == NULL) continue;
     if (backend->chats[i]->id == id) {
+      // Free all messages in the chat
+      for (uint32_t j = 0; j < backend->chats[i]->message_count; j++) {
+        free(backend->chats[i]->messages[j]);
+      }
+      free(backend->chats[i]);
       backend->chats[i] = NULL;
       return true;
     }
@@ -144,6 +178,7 @@ static const storage_v_table_t memory_vtable = {
     // CHAT
     .create_chat = memory_create_chat,
     .chat_count = memory_chat_count,
+    .update_chat = memory_update_chat,
     .delete_chat = memory_delete_chat,
     .get_chat = memory_get_chat,
     .get_chats = memory_get_chats,

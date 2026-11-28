@@ -123,8 +123,21 @@ add_module_test(sqlite_storage
     src/chat/chat_api.c
     src/chat/message_api.c
     src/chat/storage_sqlite.c
+    src/chat/storage_memory.c
 )
 target_link_libraries(test_sqlite_storage
+    ${CRITERION_LIBRARIES}
+    sqlite3
+)
+
+add_module_test(update_chat
+    src/chat/tests/test_update_chat.c
+    src/chat/chat_api.c
+    src/chat/message_api.c
+    src/chat/storage_memory.c
+    src/chat/storage_sqlite.c
+)
+target_link_libraries(test_update_chat
     ${CRITERION_LIBRARIES}
     sqlite3
 )

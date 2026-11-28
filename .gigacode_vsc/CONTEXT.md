@@ -55,14 +55,15 @@ src/
 | 2.3 | **FIX:** `sqlite_open` — `sqlite_close` вместо `sqlite3_close` | ✅ DONE | Исправлено на `sqlite3_close` |
 | 2.4 | **FIX:** `sqlite_get_chat` / `sqlite_get_chats` — `name` как `char*` vs `char[128]` | ✅ DONE | Заменено на `copy_string_safe` |
 | 2.5 | **TODO:** SQLite: загрузка сообщений при `get_chat` / `get_chats` | ✅ DONE | Messages загружаются в `chat->messages[]` |
-| 2.6 | **TODO:** `chat_storage_free` — освобождение отдельных messages и chats | 🔴 OPEN | Memory leak: не free'ются chat_message_t и chat_t |
-| 2.7 | **FIX:** `memory_delete_chat` — не clean up messages | 🟡 TODO | Нужно освобождать messages при удалении чата |
+| 2.6 | **TODO:** `chat_storage_free` — освобождение отдельных messages и chats | ✅ DONE | Добавлены `memory_free_chat` и `sqlite_free_chat`, cleanup в `memory_close` |
+| 2.7 | **FIX:** `memory_delete_chat` — не clean up messages | ✅ DONE | Free messages перед удалением чата |
 | 2.8 | **FIX:** `chat_get_all` — copy-by-value для chat_t с pointer fields | 🟡 TODO | `out[i] = *(backend->chats[i])` — shallow copy, messages не скопируются |
-| 2.9 | **TODO:** Добавить `update_chat` в API (есть в vtable, нет в API) | 🟡 OPEN | `update_chat` есть в vtable, но нет обёртки в `chat_api.c` |
+| 2.9 | **TODO:** Добавить `update_chat` в API (есть в vtable, нет в API) | ✅ DONE | Добавлена `chat_update()` в API, реализована для memory и SQLite |
 | 2.10 | **FIX:** SQL syntax — trailing comma в CREATE TABLE messages | ✅ DONE | Убрана запятая перед `);` |
 | 2.11 | **FIX:** `sqlite_delete_chat` — DELETE без проверки existence | ✅ DONE | Добавлена проверка COUNT(*) перед удалением |
 | 2.12 | **FIX:** `chat_storage_new_sqlite` — signature mismatch | ✅ DONE | Добавлен параметр `filename`, вызов `sqlite_open` |
 | 2.13 | **ADD:** SQLite storage tests | ✅ DONE | 17 тестов в `test_sqlite_storage.c` |
+| 2.14 | **ADD:** update_chat tests | ✅ DONE | 5 тестов в `test_update_chat.c` |
 
 ### Phase 3: GUI Module (Clay + Chat Integration) 🟡 PLANNED
 
@@ -89,11 +90,9 @@ src/
 
 ## 🐛 Известные баги
 
-1. **Memory leaks**: `chat_storage_free` не освобождает вложенные объекты (messages, chat names). SQLite backend выделяет memory для messages при `get_chat`, но не освобождает её.
+1. **`chat_get_all`** — shallow copy: `out[i] = *(backend->chats[i])` копирует pointers, но не данные. Для memory backend это означает что `out[].messages[]` не заполняется.
 
-2. **`memory_delete_chat`** — не clean up messages: при удалении чата memory backend не освобождает messages.
-
-3. **`chat_get_all`** — shallow copy: `out[i] = *(backend->chats[i])` копирует pointers, но не данные.
+2. **SQLite memory management**: `chat_storage_free` не освобождает chats/messages загруженные через `get_chat`/`get_chats` (выделяются через malloc в SQLite). Нужно добавить cleanup при закрытии storage.
 
 ---
 

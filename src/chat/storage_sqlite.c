@@ -67,11 +67,20 @@ static bool sqlite_open(chat_storage_t* self, const char* url) {
   return true;
 }
 
+static void sqlite_free_chat(chat_t* chat) {
+  if (!chat) return;
+  for (uint32_t i = 0; i < chat->message_count; i++) {
+    free(chat->messages[i]);
+  }
+  free(chat);
+}
+
 static void sqlite_close(chat_storage_t* self) {
   sqlite_backend_t* backend = (sqlite_backend_t*)self->backend_data;
   if (backend) {
     if (backend->db) {
       sqlite3_close(backend->db);
+      backend->db = NULL;
     }
     free(backend);
     self->backend_data = NULL;
@@ -202,6 +211,19 @@ static bool sqlite_create_chat(chat_storage_t* self, const chat_t* chat) {
   if (rc != SQLITE_OK) return false;
   sqlite3_bind_int(stmt, 1, chat->id);
   sqlite3_bind_text(stmt, 2, chat->name, -1, SQLITE_STATIC);
+  rc = sqlite3_step(stmt);
+  sqlite3_finalize(stmt);
+  return rc == SQLITE_DONE;
+}
+
+static bool sqlite_update_chat(chat_storage_t* self, chat_t chat) {
+  sqlite_backend_t* backend = (sqlite_backend_t*)self->backend_data;
+  const char* sql = "UPDATE chats SET name = ? WHERE id = ?;";
+  sqlite3_stmt* stmt;
+  int rc = sqlite3_prepare_v2(backend->db, sql, -1, &stmt, NULL);
+  if (rc != SQLITE_OK) return false;
+  sqlite3_bind_text(stmt, 1, chat.name, -1, SQLITE_STATIC);
+  sqlite3_bind_int(stmt, 2, chat.id);
   rc = sqlite3_step(stmt);
   sqlite3_finalize(stmt);
   return rc == SQLITE_DONE;
@@ -351,6 +373,7 @@ static const storage_v_table_t sqlite_vtable = {
   .create_chat = sqlite_create_chat,
   .chat_count = sqlite_chat_count,
   .delete_chat = sqlite_delete_chat,
+  .update_chat = sqlite_update_chat,
   .get_chat = sqlite_get_chat,
   .get_chats = sqlite_get_chats,
 
@@ -378,11 +401,4 @@ chat_storage_t* chat_storage_new_sqlite(const char* filename) {
     return NULL;
   }
   return storage;
-}
-
-void chat_storage_free(chat_storage_t* storage) {
-  if (!storage) return;
-  if (storage->vtable && storage->vtable->close)
-    storage->vtable->close(storage);
-  free(storage);
 }

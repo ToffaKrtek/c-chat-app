@@ -42,6 +42,7 @@ chat_t* chat_create(chat_storage_t* storage, const char* name);
 int chat_delete(chat_storage_t* storage, uint32_t id);
 chat_t* chat_get(chat_storage_t* storage, uint32_t id);
 int chat_get_all(chat_storage_t* storage, chat_t* out, uint32_t* count);
+int chat_update(chat_storage_t* storage, const chat_t* chat);
 bool chat_has_unread_messages(chat_storage_t* storage, uint32_t id);
 uint32_t chat_get_length(chat_storage_t* storage, uint32_t id);
 // CHAT
